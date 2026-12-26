@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starline Weaver</title>
+<style>
+html,body{margin:0;height:100%;background:#070b1e;overflow:hidden;font-family:Georgia,serif;color:#e8ecff}
+#wrap{position:relative;width:100%;height:100%}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:14px 20px;pointer-events:none;font-size:18px;text-shadow:0 2px 8px #000}
+#hud b{color:#ffd97a}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(5,8,25,.55);padding:20px}
+#msg h1{font-size:52px;margin:0 0 6px;letter-spacing:3px;color:#fff}
+#msg h2{font-size:30px;margin:0 0 8px;color:#ffd97a;font-weight:normal}
+#msg p{max-width:560px;line-height:1.55;font-size:17px;margin:6px 0}
+button{pointer-events:auto;background:#1b2a5e;color:#fff;border:2px solid #ffd97a;border-radius:30px;padding:12px 34px;font-size:19px;font-family:Georgia,serif;cursor:pointer;margin-top:14px}
+button:hover{background:#2a3f8a}
+.hidden{display:none!important}
+</style></head><body><div id="wrap">
+<canvas id="c"></canvas>
+<div id="hud"><div>✦ Score <b id="score">0</b></div><div id="level">—</div><div>⏳ <b id="time">90</b>s &nbsp; Combo <b id="combo">×1</b></div></div>
+<div id="msg">
+<h1>STARLINE WEAVER</h1><h2>connect the dots · restore the sky</h2>
+<p>The constellations have come undone. Click the <b style="color:#ffd97a">glowing gold star</b> first, then keep connecting the pulsing stars in order to redraw each constellation before time runs out.</p>
+<p>Wrong stars break your combo and cost 3 seconds. Finish a constellation for bonus time. How many can you weave back into the night?</p>
+<button id="start">Begin weaving</button>
+<p style="font-size:13px;opacity:.75">Mouse / touch · Made for Micro Jam 072: Constellations</p>
+</div></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H;function rs(){W=cv.width=cv.clientWidth*devicePixelRatio;H=cv.height=cv.clientHeight*devicePixelRatio}addEventListener('resize',rs);rs();
+// Real constellation shapes, normalized 0..1, in connect order
+const CONS=[
+{name:"Cassiopeia",pts:[[.08,.62],[.3,.3],[.5,.55],[.72,.28],[.92,.5]]},
+{name:"Lyra",pts:[[.5,.12],[.36,.38],[.3,.72],[.58,.86],[.7,.5],[.5,.12]]},
+{name:"Ursa Major",pts:[[.06,.3],[.24,.38],[.42,.34],[.56,.48],[.56,.72],[.82,.78],[.84,.5],[.56,.48]]},
+{name:"Orion",pts:[[.28,.14],[.72,.18],[.56,.46],[.5,.52],[.44,.46],[.3,.88],[.44,.46],[.56,.46],[.74,.86]]},
+{name:"Cygnus",pts:[[.5,.08],[.5,.38],[.14,.3],[.5,.38],[.86,.26],[.5,.38],[.5,.68],[.44,.92]]},
+{name:"Corona Borealis",pts:[[.1,.55],[.26,.3],[.46,.2],[.66,.26],[.82,.44],[.9,.66]]},
+{name:"Scorpius",pts:[[.12,.2],[.24,.34],[.2,.52],[.32,.66],[.5,.74],[.68,.7],[.8,.54],[.84,.34],[.94,.24]]},
+{name:"Aquila",pts:[[.5,.14],[.44,.4],[.12,.62],[.44,.4],[.52,.66],[.88,.5],[.52,.66],[.6,.9]]},
+{name:"Pegasus",pts:[[.18,.3],[.5,.22],[.54,.58],[.2,.64],[.18,.3],[.54,.58],[.86,.8]]},
+{name:"Leo",pts:[[.84,.78],[.62,.62],[.44,.66],[.36,.44],[.2,.4],[.14,.2],[.3,.12],[.42,.3],[.36,.44]]}
+];
+let bg=[];for(let i=0;i<220;i++)bg.push({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,p:Math.random()*6.28});
+let state='menu',score=0,combo=1,timeLeft=90,level=0,stars=[],decoys=[],next=0,lines=[],flash=0,shake=0,last=0,doneName='',doneT=0,mouse={x:-9,y:-9};
+const $=id=>document.getElementById(id);
+function setupLevel(){
+ const con=CONS[level%CONS.length],round=Math.floor(level/CONS.length);
+ const pad=.14,pts=con.pts.map(p=>({x:(pad+p[0]*(1-2*pad))*W,y:(.18+p[1]*.68)*H,r:9*devicePixelRatio}));
+ // merge duplicate consecutive points for clicking but keep shape lines
+ stars=[];pts.forEach(p=>{if(!stars.length||Math.hypot(p.x-stars[stars.length-1].x,p.y-stars[stars.length-1].y)>4)stars.push(p)});
+ decoys=[];const n=Math.min(6+level*2,26);
+ for(let i=0;i<n;i++){let x,y,ok,t=0;do{x=(.06+Math.random()*.88)*W;y=(.16+Math.random()*.72)*H;ok=stars.every(s=>Math.hypot(s.x-x,s.y-y)>70*devicePixelRatio);t++}while(!ok&&t<40);
+  decoys.push({x,y,r:6*devicePixelRatio,p:Math.random()*6.28})}
+ next=0;lines=[];$('level').textContent='✦ '+(level+1)+' · ? ? ?';
+}
+function start(){score=0;combo=1;timeLeft=90;level=0;state='play';$('msg').classList.add('hidden');setupLevel();upd()}
+function upd(){$('score').textContent=score;$('time').textContent=Math.max(0,Math.ceil(timeLeft));$('combo').textContent='×'+combo}
+function end(){state='over';const m=$('msg');m.classList.remove('hidden');
+ m.innerHTML='<h1>THE SKY RESTS</h1><h2>score '+score+'</h2><p>You wove back <b style="color:#ffd97a">'+level+'</b> constellation'+(level==1?'':'s')+'.</p><button id="again">Weave again</button>';
+ $('again').onclick=start}
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*devicePixelRatio;mouse.y=(e.clientY-r.top)*devicePixelRatio});
+cv.addEventListener('pointerdown',e=>{
+ if(state!=='play')return;const r=cv.getBoundingClientRect();
+ const x=(e.clientX-r.left)*devicePixelRatio,y=(e.clientY-r.top)*devicePixelRatio;
+ const t=stars[next];
+ if(Math.hypot(t.x-x,t.y-y)<42*devicePixelRatio){
+   if(next>0)lines.push([stars[next-1],t]);
+   score+=10*combo;combo=Math.min(combo+1,9);next++;flash=1;
+   if(next>=stars.length){
+     const con=CONS[level%CONS.length];doneName=con.name;doneT=2.2;
+     score+=100+Math.ceil(timeLeft);timeLeft+=12;level++;
+     $('level').textContent='✦ '+con.name+' restored! +12s';
+     setTimeout(()=>{if(state==='play')setupLevel()},1400);state='celebrate';
+   }
+ }else{
+   // clicked a decoy or wrong star?
+   const hit=decoys.some(d=>Math.hypot(d.x-x,d.y-y)<34*devicePixelRatio)||stars.some((s,i)=>i>next&&Math.hypot(s.x-x,s.y-y)<34*devicePixelRatio);
+   if(hit){combo=1;timeLeft-=3;shake=8}
+ }
+ upd();
+});
+$('start').onclick=start;
+function drawStar(x,y,r,glow,color){
+ ctx.save();if(glow){ctx.shadowColor=color;ctx.shadowBlur=24*devicePixelRatio}
+ ctx.fillStyle=color;ctx.beginPath();
+ for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,rr=i%2?r*.38:r;
+  const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
+ ctx.closePath();ctx.fill();ctx.restore();
+}
+function frame(ts){
+ const dt=Math.min(.05,(ts-last)/1000||0);last=ts;const t=ts/1000;
+ if(state==='play'||state==='celebrate'){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end()}upd()}
+ if(flash>0)flash-=dt*2;if(shake>0)shake-=dt*30;if(doneT>0)doneT-=dt;
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1030');g.addColorStop(.6,'#070b1e');g.addColorStop(1,'#120a2e');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake*devicePixelRatio,(Math.random()-.5)*shake*devicePixelRatio);
+ // moon
+ ctx.fillStyle='#f4ecd2';ctx.beginPath();ctx.arc(W*.9,H*.13,26*devicePixelRatio,0,6.29);ctx.fill();
+ ctx.fillStyle='#0a1030';ctx.beginPath();ctx.arc(W*.9+14*devicePixelRatio,H*.13-8*devicePixelRatio,22*devicePixelRatio,0,6.29);ctx.fill();
+ bg.forEach(s=>{ctx.globalAlpha=.35+.65*Math.abs(Math.sin(t*1.4+s.p));ctx.fillStyle='#cdd8ff';
+  ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r*devicePixelRatio,0,6.29);ctx.fill()});
+ ctx.globalAlpha=1;
+ if(state!=='menu'){
+  decoys.forEach(d=>drawStar(d.x,d.y,d.r*(0.85+0.15*Math.sin(t*2+d.p)),false,'#8fa3d9'));
+  // faint guide of full shape
+  ctx.strokeStyle='rgba(150,170,255,.13)';ctx.lineWidth=1.5*devicePixelRatio;ctx.setLineDash([4*devicePixelRatio,7*devicePixelRatio]);
+  ctx.beginPath();stars.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y));ctx.stroke();ctx.setLineDash([]);
+  // woven lines
+  ctx.strokeStyle='#ffd97a';ctx.lineWidth=3*devicePixelRatio;ctx.shadowColor='#ffd97a';ctx.shadowBlur=12*devicePixelRatio;
+  lines.forEach(L=>{ctx.beginPath();ctx.moveTo(L[0].x,L[0].y);ctx.lineTo(L[1].x,L[1].y);ctx.stroke()});
+  if(state==='celebrate'){ctx.beginPath();stars.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y));ctx.stroke()}
+  ctx.shadowBlur=0;
+  // thread to mouse
+  if(state==='play'&&next>0){ctx.strokeStyle='rgba(255,217,122,.45)';ctx.lineWidth=2*devicePixelRatio;
+   ctx.beginPath();ctx.moveTo(stars[next-1].x,stars[next-1].y);ctx.lineTo(mouse.x,mouse.y);ctx.stroke()}
+  stars.forEach((s,i)=>{
+   if(i<next||state==='celebrate')drawStar(s.x,s.y,s.r*1.25,true,'#ffe9a8');
+   else if(i===next){const p=1+.3*Math.sin(t*5);drawStar(s.x,s.y,s.r*1.7*p,true,'#ffd97a');
+    ctx.strokeStyle='rgba(255,217,122,.7)';ctx.lineWidth=2*devicePixelRatio;
+    ctx.beginPath();ctx.arc(s.x,s.y,(24+7*Math.sin(t*5))*devicePixelRatio,0,6.29);ctx.stroke()}
+   else drawStar(s.x,s.y,s.r,false,'#dbe4ff');
+  });
+  if(doneT>0&&doneName){ctx.fillStyle='rgba(255,233,168,'+Math.min(1,doneT)+')';
+   ctx.font='italic '+(44*devicePixelRatio)+'px Georgia';ctx.textAlign='center';
+   ctx.fillText('✦ '+doneName+' ✦',W/2,H*.9)}
+ }
+ ctx.restore();
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
