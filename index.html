@@ -1,34 +1,56 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Starline Weaver — connect the dots and restore real constellations before time runs out.">
 <title>Starline Weaver</title>
 <style>
-html,body{margin:0;height:100%;background:#070b1e;overflow:hidden;font-family:Georgia,serif;color:#e8ecff}
-#wrap{position:relative;width:100%;height:100%}
-canvas{display:block;width:100%;height:100%;cursor:crosshair}
-#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:14px 20px;pointer-events:none;font-size:18px;text-shadow:0 2px 8px #000}
-#hud b{color:#ffd97a}
-#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(5,8,25,.55);padding:20px}
-#msg h1{font-size:52px;margin:0 0 6px;letter-spacing:3px;color:#fff}
-#msg h2{font-size:30px;margin:0 0 8px;color:#ffd97a;font-weight:normal}
-#msg p{max-width:560px;line-height:1.55;font-size:17px;margin:6px 0}
-button{pointer-events:auto;background:#1b2a5e;color:#fff;border:2px solid #ffd97a;border-radius:30px;padding:12px 34px;font-size:19px;font-family:Georgia,serif;cursor:pointer;margin-top:14px}
-button:hover{background:#2a3f8a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#070b1e;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#e8ecff}
+#wrap{position:relative;width:100%;height:100%;height:100dvh}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none;outline:none}
+canvas:focus-visible{box-shadow:inset 0 0 0 3px #ffd97a}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px 16px;pointer-events:none;font-size:clamp(14px,2.4vw,19px);text-shadow:0 2px 8px #000;flex-wrap:wrap}
+.pill{background:rgba(8,12,38,.62);border:1px solid rgba(255,217,122,.35);border-radius:999px;padding:6px 14px;backdrop-filter:blur(6px);transition:transform .15s}
+.pill.pop{transform:scale(1.18)}#hud b{color:#ffd97a}
+#time.low{color:#ff8f8f;animation:pulse .6s infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.45}}
+#barWrap{position:absolute;top:58px;left:16px;right:16px;height:6px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;pointer-events:none}
+#bar{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ffd97a,#ff9d6c);transition:width .2s linear}
+#progWrap{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(420px,70vw);text-align:center;pointer-events:none;font-size:13px;letter-spacing:.12em;color:#cdd8ff;text-shadow:0 2px 6px #000}
+#prog{height:5px;margin-top:5px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+#progFill{height:100%;width:0;background:linear-gradient(90deg,#8fd3ff,#ffd97a);transition:width .25s}
+#tools{position:absolute;top:74px;right:14px;display:flex;gap:8px;z-index:5}
+#tools button{margin:0;padding:8px 14px;font-size:15px}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,rgba(30,35,90,.45),rgba(5,8,25,.72));padding:20px;z-index:4;animation:fade .45s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#msg h1{font-size:clamp(34px,7vw,56px);margin:0 0 6px;letter-spacing:4px;color:#fff;text-shadow:0 0 34px rgba(255,217,122,.55)}
+#msg h2{font-size:clamp(19px,3.4vw,30px);margin:0 0 8px;color:#ffd97a;font-weight:normal}
+#msg p{max-width:580px;line-height:1.55;font-size:clamp(15px,2.4vw,17px);margin:6px 0}
+button{pointer-events:auto;background:linear-gradient(180deg,#24377c,#16245a);color:#fff;border:2px solid #ffd97a;border-radius:30px;padding:12px 34px;font-size:19px;font-family:Georgia,serif;cursor:pointer;margin-top:14px;transition:transform .12s,background .15s,box-shadow .15s;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+button:hover{background:linear-gradient(180deg,#31499e,#1f3170);transform:translateY(-2px) scale(1.03);box-shadow:0 8px 26px rgba(255,217,122,.3)}
+button:active{transform:scale(.94)}
+button:focus-visible{outline:3px solid #8fd3ff;outline-offset:3px}
 .hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="wrap">
-<canvas id="c"></canvas>
-<div id="hud"><div>✦ Score <b id="score">0</b></div><div id="level">—</div><div>⏳ <b id="time">90</b>s &nbsp; Combo <b id="combo">×1</b></div></div>
-<div id="msg">
-<h1>STARLINE WEAVER</h1><h2>connect the dots · restore the sky</h2>
+<canvas id="c" tabindex="0" role="application" aria-label="Starline Weaver game. Click the glowing gold star, then connect stars in order. Arrow keys move a cursor, Enter clicks. P pauses, M mutes."></canvas>
+<div id="hud" aria-hidden="true"><div class="pill" id="scorePill">✦ Score <b id="score">0</b> · Best <b id="best">0</b></div><div class="pill" id="level">—</div><div class="pill" id="timePill">⏳ <b id="time">90</b>s &nbsp; Combo <b id="combo">×1</b></div></div>
+<div id="barWrap" aria-hidden="true"><div id="bar"></div></div>
+<div id="tools"><button id="pauseBtn" aria-label="Pause or resume (P)">⏸</button><button id="muteBtn" aria-label="Mute or unmute sound (M)">🔊</button><button id="helpBtn" aria-label="How to play">?</button></div>
+<div id="progWrap" aria-hidden="true"><span id="progLabel">CONSTELLATION PROGRESS</span><div id="prog"><div id="progFill"></div></div></div>
+<div id="msg" role="dialog" aria-labelledby="title">
+<h1 id="title">STARLINE WEAVER</h1><h2>connect the dots · restore the sky</h2>
 <p>The constellations have come undone. Click the <b style="color:#ffd97a">glowing gold star</b> first, then keep connecting the pulsing stars in order to redraw each constellation before time runs out.</p>
 <p>Wrong stars break your combo and cost 3 seconds. Finish a constellation for bonus time. How many can you weave back into the night?</p>
-<button id="start">Begin weaving</button>
-<p style="font-size:13px;opacity:.75">Mouse / touch · Made for Micro Jam 072: Constellations</p>
-</div></div>
+<p id="bestLine" style="color:#ffd97a"></p>
+<button id="start">✦ Begin weaving</button>
+<p style="font-size:13px;opacity:.8">Mouse / touch · Arrow keys + Enter · P pause · M mute<br>Made for Micro Jam 072: Constellations</p>
+</div><div class="sr" id="live" aria-live="polite"></div></div>
 <script>
+"use strict";
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-let W,H;function rs(){W=cv.width=cv.clientWidth*devicePixelRatio;H=cv.height=cv.clientHeight*devicePixelRatio}addEventListener('resize',rs);rs();
-// Real constellation shapes, normalized 0..1, in connect order
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,DPR=1;function rs(){DPR=Math.min(2,devicePixelRatio||1);W=cv.width=cv.clientWidth*DPR;H=cv.height=cv.clientHeight*DPR}addEventListener('resize',()=>{rs();if(state!=='menu')setupLevel(true)});rs();
 const CONS=[
 {name:"Cassiopeia",pts:[[.08,.62],[.3,.3],[.5,.55],[.72,.28],[.92,.5]]},
 {name:"Lyra",pts:[[.5,.12],[.36,.38],[.3,.72],[.58,.86],[.7,.5],[.5,.12]]},
@@ -41,48 +63,98 @@ const CONS=[
 {name:"Pegasus",pts:[[.18,.3],[.5,.22],[.54,.58],[.2,.64],[.18,.3],[.54,.58],[.86,.8]]},
 {name:"Leo",pts:[[.84,.78],[.62,.62],[.44,.66],[.36,.44],[.2,.4],[.14,.2],[.3,.12],[.42,.3],[.36,.44]]}
 ];
-let bg=[];for(let i=0;i<220;i++)bg.push({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,p:Math.random()*6.28});
-let state='menu',score=0,combo=1,timeLeft=90,level=0,stars=[],decoys=[],next=0,lines=[],flash=0,shake=0,last=0,doneName='',doneT=0,mouse={x:-9,y:-9};
-const $=id=>document.getElementById(id);
-function setupLevel(){
- const con=CONS[level%CONS.length],round=Math.floor(level/CONS.length);
- const pad=.14,pts=con.pts.map(p=>({x:(pad+p[0]*(1-2*pad))*W,y:(.18+p[1]*.68)*H,r:9*devicePixelRatio}));
- // merge duplicate consecutive points for clicking but keep shape lines
+let bg=[];for(let i=0;i<240;i++)bg.push({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,p:Math.random()*6.28,hue:Math.random()});
+let neb=[];for(let i=0;i<7;i++)neb.push({x:Math.random(),y:Math.random()*.8,r:.18+Math.random()*.25,c:['90,70,200','40,110,190','190,70,150','50,160,170'][i%4],p:Math.random()*6});
+let state='menu',prevState='play',score=0,combo=1,timeLeft=90,level=0,stars=[],decoys=[],next=0,lines=[],flash=0,shake=0,last=0,doneName='',doneT=0,mouse={x:-9,y:-9},hover=false,particles=[],ripples=[],floaters=[],shoots=[],shootT=3,celebrateUntil=0;
+let best=+(localStorage.getItem('starline-best')||0),muted=localStorage.getItem('starline-muted')==='1';
+const $=id=>document.getElementById(id);const menuHTML=$('msg').innerHTML;
+$('best').textContent=best;$('bestLine').textContent=best?'Best score so far: '+best+' ✦':'';
+if(muted)$('muteBtn').textContent='🔇';
+/* ---- synthesized audio: pentatonic chimes that climb with combo ---- */
+let AC=null,master=null;
+function audio(){if(muted)return null;try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;const d=AC.createDelay();d.delayTime.value=.16;const fb=AC.createGain();fb.gain.value=.28;const wet=AC.createGain();wet.gain.value=.22;master.connect(AC.destination);master.connect(d);d.connect(fb);fb.connect(d);d.connect(wet);wet.connect(AC.destination)}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function tone(f,dur=.35,type='sine',vol=.16,when=0,slide=0){const a=audio();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05)}
+const SCALE=[523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5,1568];
+function sndHit(){const f=SCALE[Math.min(combo-1,SCALE.length-1)];tone(f,.5,'sine',.18);tone(f*2,.3,'triangle',.06)}
+function sndWrong(){tone(196,.28,'sawtooth',.07,0,-70);tone(147,.32,'triangle',.09,.02,-40)}
+function sndDone(){[523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>tone(f,.7,'sine',.16,i*.09));tone(261.6,1.1,'triangle',.08,0)}
+function sndEnd(win){(win?[659,784,1046]:[392,329.6,261.6]).forEach((f,i)=>tone(f,.6,'triangle',.14,i*.16))}
+function sndTick(){tone(1174,.07,'square',.035)}
+function burst(x,y,color,n=18,power=2.4){if(reduced)n=Math.min(n,5);for(let i=0;i<n;i++){const a=Math.random()*6.283,v=(.4+Math.random())*power*DPR;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-0.6*DPR,life:1,decay:.012+Math.random()*.02,r:(1+Math.random()*2.6)*DPR,color})}}
+function floater(x,y,text,color){floaters.push({x,y,text,color,life:1})}
+function pop(id){const e=$(id);e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');setTimeout(()=>e.classList.remove('pop'),170)}
+function setupLevel(keep){
+ const con=CONS[level%CONS.length];
+ const pad=.14,pts=con.pts.map(p=>({x:(pad+p[0]*(1-2*pad))*W,y:(.2+p[1]*.62)*H,r:9*DPR}));
+ const oldNext=keep?next:0,oldLines=keep?lines.length:0;
  stars=[];pts.forEach(p=>{if(!stars.length||Math.hypot(p.x-stars[stars.length-1].x,p.y-stars[stars.length-1].y)>4)stars.push(p)});
- decoys=[];const n=Math.min(6+level*2,26);
- for(let i=0;i<n;i++){let x,y,ok,t=0;do{x=(.06+Math.random()*.88)*W;y=(.16+Math.random()*.72)*H;ok=stars.every(s=>Math.hypot(s.x-x,s.y-y)>70*devicePixelRatio);t++}while(!ok&&t<40);
-  decoys.push({x,y,r:6*devicePixelRatio,p:Math.random()*6.28})}
- next=0;lines=[];$('level').textContent='✦ '+(level+1)+' · ? ? ?';
+ if(!keep){decoys=[];const n=Math.min(6+level*2,26);
+  for(let i=0;i<n;i++){let x,y,ok,t=0;do{x=(.06+Math.random()*.88)*W;y=(.18+Math.random()*.66)*H;ok=stars.every(s=>Math.hypot(s.x-x,s.y-y)>70*DPR);t++}while(!ok&&t<40);
+   decoys.push({x,y,r:6*DPR,p:Math.random()*6.28})}
+  next=0;lines=[];$('level').textContent='✦ '+(level+1)+' · ? ? ?';}
+ else{next=Math.min(oldNext,stars.length);lines=[];for(let i=1;i<next;i++)lines.push([stars[i-1],stars[i]])}
+ prog();
 }
-function start(){score=0;combo=1;timeLeft=90;level=0;state='play';$('msg').classList.add('hidden');setupLevel();upd()}
-function upd(){$('score').textContent=score;$('time').textContent=Math.max(0,Math.ceil(timeLeft));$('combo').textContent='×'+combo}
-function end(){state='over';const m=$('msg');m.classList.remove('hidden');
- m.innerHTML='<h1>THE SKY RESTS</h1><h2>score '+score+'</h2><p>You wove back <b style="color:#ffd97a">'+level+'</b> constellation'+(level==1?'':'s')+'.</p><button id="again">Weave again</button>';
- $('again').onclick=start}
-cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*devicePixelRatio;mouse.y=(e.clientY-r.top)*devicePixelRatio});
-cv.addEventListener('pointerdown',e=>{
- if(state!=='play')return;const r=cv.getBoundingClientRect();
- const x=(e.clientX-r.left)*devicePixelRatio,y=(e.clientY-r.top)*devicePixelRatio;
+function prog(){$('progFill').style.width=(stars.length?Math.round(next/stars.length*100):0)+'%';$('progLabel').textContent=state==='play'?('STAR '+Math.min(next+1,stars.length)+' OF '+stars.length):'CONSTELLATION PROGRESS'}
+function start(){score=0;combo=1;timeLeft=90;level=0;state='play';particles=[];floaters=[];$('msg').classList.add('hidden');setupLevel();upd();cv.focus();tone(523,.4,'triangle',.12);tone(784,.5,'triangle',.12,.1);$('live').textContent='Game started. Connect the glowing gold star.'}
+function upd(){$('score').textContent=score;$('best').textContent=Math.max(best,score);$('time').textContent=Math.max(0,Math.ceil(timeLeft));$('time').classList.toggle('low',timeLeft<=10&&state==='play');$('combo').textContent='×'+combo;$('bar').style.width=Math.max(0,Math.min(100,timeLeft/90*100))+'%'}
+let lastTickSec=99;
+function end(){state='over';const isBest=score>best;if(isBest){best=score;localStorage.setItem('starline-best',String(best))}sndEnd(level>0);
+ const m=$('msg');m.classList.remove('hidden');
+ m.innerHTML='<h1>THE SKY RESTS</h1><h2>score '+score+(isBest?' ✦ new best!':'')+'</h2><p>You wove back <b style="color:#ffd97a">'+level+'</b> constellation'+(level==1?'':'s')+'.</p><p style="opacity:.85">Best score: '+best+'</p><button id="again">✦ Weave again</button><p style="font-size:13px;opacity:.75">Press Enter to play again · P pause · M mute</p>';
+ $('again').onclick=start;$('again').focus();$('live').textContent='Time up. Score '+score+'. '+level+' constellations restored.'}
+function togglePause(){if(state==='play'||state==='celebrate'){prevState=state;state='paused';$('pauseBtn').textContent='▶';showMsg('<h1>PAUSED</h1><h2>the stars hold their breath</h2><button id="resume">▶ Keep weaving</button>');$('resume').onclick=togglePause;$('resume').focus()}
+ else if(state==='paused'){state=prevState;$('pauseBtn').textContent='⏸';$('msg').classList.add('hidden');cv.focus()}}
+function showMsg(html){const m=$('msg');m.innerHTML=html;m.classList.remove('hidden')}
+function toggleMute(){muted=!muted;localStorage.setItem('starline-muted',muted?'1':'0');$('muteBtn').textContent=muted?'🔇':'🔊';if(!muted)tone(880,.2,'sine',.1)}
+$('pauseBtn').onclick=togglePause;$('muteBtn').onclick=toggleMute;
+$('helpBtn').onclick=()=>{const was=state;if(state==='play'||state==='celebrate'){prevState=state;state='paused'}
+ showMsg('<h1 style="font-size:36px">HOW TO WEAVE</h1><p>Click / tap the <b style="color:#ffd97a">pulsing gold star</b>, then each next star in order. The dashed line hints the shape; decoy stars and out-of-order stars break your combo and cost 3 seconds.</p><p>Each star: 10 × combo. Finishing: +100, leftover-time bonus and <b style="color:#ffd97a">+12 seconds</b>. Chimes climb as your combo grows.</p><p>Keyboard: arrow keys / WASD move the cursor ring, Enter or Space clicks, P pauses, M mutes.</p><button id="closeHelp">Back to the sky</button>');
+ $('closeHelp').onclick=()=>{if(was==='menu'){$('msg').innerHTML=menuHTML;$('start').onclick=start;if(best)$('bestLine').textContent='Best score so far: '+best+' ✦'}else if(was==='over'){end()}else{state=prevState;$('msg').classList.add('hidden');cv.focus()}};$('closeHelp').focus()};
+function clickAt(x,y){
+ if(state!=='play')return;
+ ripples.push({x,y,r:4*DPR,life:1});
  const t=stars[next];
- if(Math.hypot(t.x-x,t.y-y)<42*devicePixelRatio){
+ if(Math.hypot(t.x-x,t.y-y)<46*DPR){
    if(next>0)lines.push([stars[next-1],t]);
-   score+=10*combo;combo=Math.min(combo+1,9);next++;flash=1;
+   const pts=10*combo;score+=pts;sndHit();burst(t.x,t.y,'#ffd97a',20,2.6);floater(t.x,t.y-26*DPR,'+'+pts,'#ffe9a8');
+   combo=Math.min(combo+1,9);next++;flash=1;pop('scorePill');prog();
    if(next>=stars.length){
-     const con=CONS[level%CONS.length];doneName=con.name;doneT=2.2;
+     const con=CONS[level%CONS.length];doneName=con.name;doneT=2.2;sndDone();
+     stars.forEach((s,i)=>setTimeout(()=>burst(s.x,s.y,'#ffe9a8',14,2),reduced?0:i*70));
      score+=100+Math.ceil(timeLeft);timeLeft+=12;level++;
-     $('level').textContent='✦ '+con.name+' restored! +12s';
-     setTimeout(()=>{if(state==='play')setupLevel()},1400);state='celebrate';
+     $('level').textContent='✦ '+con.name+' restored! +12s';pop('timePill');
+     $('live').textContent=con.name+' restored. Plus 12 seconds.';
+     state='celebrate';celebrateUntil=performance.now()+1400;
    }
  }else{
-   // clicked a decoy or wrong star?
-   const hit=decoys.some(d=>Math.hypot(d.x-x,d.y-y)<34*devicePixelRatio)||stars.some((s,i)=>i>next&&Math.hypot(s.x-x,s.y-y)<34*devicePixelRatio);
-   if(hit){combo=1;timeLeft-=3;shake=8}
+   const hitD=decoys.find(d=>Math.hypot(d.x-x,d.y-y)<36*DPR);
+   const hitS=stars.some((s,i)=>i>next&&Math.hypot(s.x-x,s.y-y)<36*DPR);
+   if(hitD||hitS){combo=1;timeLeft-=3;shake=reduced?0:8;sndWrong();burst(x,y,'#ff8f8f',16,2);floater(x,y-24*DPR,'−3s','#ff8f8f');pop('timePill');$('live').textContent='Wrong star. Combo lost, minus 3 seconds.'}
+   else burst(x,y,'#8fa3d9',6,1.2);
  }
  upd();
+}
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*DPR;mouse.y=(e.clientY-r.top)*DPR;
+ hover=state==='play'&&stars[next]&&Math.hypot(stars[next].x-mouse.x,stars[next].y-mouse.y)<46*DPR;cv.style.cursor=hover?'pointer':'crosshair'});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*DPR;mouse.y=(e.clientY-r.top)*DPR;clickAt(mouse.x,mouse.y)});
+let kb={x:.5,y:.5,active:false};
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ if(k==='m'){toggleMute();return}
+ if(k==='p'||k==='escape'){if(state!=='menu'&&state!=='over')togglePause();return}
+ if((k==='enter'||k===' ')&&state!=='play'&&state!=='celebrate'&&document.activeElement===cv){e.preventDefault();if(state==='paused')togglePause();else start();return}
+ if(state!=='play')return;
+ const step=.045;let used=true;
+ if(k==='arrowleft'||k==='a')kb.x-=step;else if(k==='arrowright'||k==='d')kb.x+=step;
+ else if(k==='arrowup'||k==='w')kb.y-=step;else if(k==='arrowdown'||k==='s')kb.y+=step;
+ else if(k==='enter'||k===' '){clickAt(kb.x*W,kb.y*H)}
+ else used=false;
+ if(used){e.preventDefault();kb.active=true;kb.x=Math.max(0,Math.min(1,kb.x));kb.y=Math.max(0,Math.min(1,kb.y));mouse.x=kb.x*W;mouse.y=kb.y*H}
 });
 $('start').onclick=start;
 function drawStar(x,y,r,glow,color){
- ctx.save();if(glow){ctx.shadowColor=color;ctx.shadowBlur=24*devicePixelRatio}
+ ctx.save();if(glow){ctx.shadowColor=color;ctx.shadowBlur=24*DPR}
  ctx.fillStyle=color;ctx.beginPath();
  for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,rr=i%2?r*.38:r;
   const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
@@ -90,43 +162,77 @@ function drawStar(x,y,r,glow,color){
 }
 function frame(ts){
  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;const t=ts/1000;
- if(state==='play'||state==='celebrate'){timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end()}upd()}
- if(flash>0)flash-=dt*2;if(shake>0)shake-=dt*30;if(doneT>0)doneT-=dt;
- const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1030');g.addColorStop(.6,'#070b1e');g.addColorStop(1,'#120a2e');
+ if(state==='celebrate'&&ts>=celebrateUntil){state='play';setupLevel();upd()}
+ if(state==='play'||state==='celebrate'){timeLeft-=dt;
+   const sec=Math.ceil(timeLeft);if(sec<=5&&sec>0&&sec!==lastTickSec){lastTickSec=sec;sndTick()}
+   if(timeLeft<=0){timeLeft=0;upd();end()}else upd()}
+ if(flash>0)flash-=dt*2;if(shake>0)shake=Math.max(0,shake-dt*30);if(doneT>0)doneT-=dt;
+ // particles / ripples / floaters / shooting stars
+ particles=particles.filter(p=>p.life>0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.015*DPR;p.vx*=.985;p.life-=p.decay});
+ ripples=ripples.filter(r=>r.life>0);ripples.forEach(r=>{r.r+=2.6*DPR;r.life-=.045});
+ floaters=floaters.filter(f=>f.life>0);floaters.forEach(f=>{f.y-=.7*DPR;f.life-=.016});
+ if(!reduced){shootT-=dt;if(shootT<=0){shootT=4+Math.random()*6;shoots.push({x:Math.random()*W*.7,y:Math.random()*H*.3,vx:(5+Math.random()*4)*DPR,vy:(2+Math.random()*1.6)*DPR,life:1})}}
+ shoots=shoots.filter(s=>s.life>0);shoots.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.life-=.02});
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c1238');g.addColorStop(.55,'#070b1e');g.addColorStop(1,'#180d36');
  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake*devicePixelRatio,(Math.random()-.5)*shake*devicePixelRatio);
- // moon
- ctx.fillStyle='#f4ecd2';ctx.beginPath();ctx.arc(W*.9,H*.13,26*devicePixelRatio,0,6.29);ctx.fill();
- ctx.fillStyle='#0a1030';ctx.beginPath();ctx.arc(W*.9+14*devicePixelRatio,H*.13-8*devicePixelRatio,22*devicePixelRatio,0,6.29);ctx.fill();
- bg.forEach(s=>{ctx.globalAlpha=.35+.65*Math.abs(Math.sin(t*1.4+s.p));ctx.fillStyle='#cdd8ff';
-  ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r*devicePixelRatio,0,6.29);ctx.fill()});
+ // nebula clouds
+ neb.forEach(n=>{const nx=(n.x+Math.sin(t*.05+n.p)*.012)*W,ny=n.y*H,nr=n.r*Math.max(W,H);
+  const rg=ctx.createRadialGradient(nx,ny,0,nx,ny,nr);rg.addColorStop(0,'rgba('+n.c+',.20)');rg.addColorStop(1,'rgba('+n.c+',0)');
+  ctx.fillStyle=rg;ctx.fillRect(nx-nr,ny-nr,nr*2,nr*2)});
+ ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake*DPR,(Math.random()-.5)*shake*DPR);
+ // moon with glow
+ const mg=ctx.createRadialGradient(W*.9,H*.14,0,W*.9,H*.14,90*DPR);mg.addColorStop(0,'rgba(244,236,210,.35)');mg.addColorStop(1,'rgba(244,236,210,0)');
+ ctx.fillStyle=mg;ctx.fillRect(W*.9-90*DPR,H*.14-90*DPR,180*DPR,180*DPR);
+ ctx.fillStyle='#f4ecd2';ctx.beginPath();ctx.arc(W*.9,H*.14,26*DPR,0,6.29);ctx.fill();
+ ctx.fillStyle='#0c1238';ctx.beginPath();ctx.arc(W*.9+14*DPR,H*.14-8*DPR,22*DPR,0,6.29);ctx.fill();
+ bg.forEach(s=>{ctx.globalAlpha=.35+.65*Math.abs(Math.sin(t*1.4+s.p));ctx.fillStyle=s.hue>.8?'#ffe9c9':s.hue>.6?'#c9e4ff':'#cdd8ff';
+  ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r*DPR,0,6.29);ctx.fill()});
  ctx.globalAlpha=1;
+ // shooting stars
+ shoots.forEach(s=>{const gr=ctx.createLinearGradient(s.x,s.y,s.x-s.vx*9,s.y-s.vy*9);gr.addColorStop(0,'rgba(255,255,255,'+(.9*s.life)+')');gr.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.strokeStyle=gr;ctx.lineWidth=2*DPR;ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.vx*9,s.y-s.vy*9);ctx.stroke()});
+ // distant hills silhouette
+ ctx.fillStyle='rgba(6,8,26,.85)';ctx.beginPath();ctx.moveTo(0,H);
+ for(let x=0;x<=W;x+=W/24)ctx.lineTo(x,H-(26+22*Math.sin(x/W*9+2)+12*Math.sin(x/W*23))*DPR);
+ ctx.lineTo(W,H);ctx.closePath();ctx.fill();
  if(state!=='menu'){
-  decoys.forEach(d=>drawStar(d.x,d.y,d.r*(0.85+0.15*Math.sin(t*2+d.p)),false,'#8fa3d9'));
-  // faint guide of full shape
-  ctx.strokeStyle='rgba(150,170,255,.13)';ctx.lineWidth=1.5*devicePixelRatio;ctx.setLineDash([4*devicePixelRatio,7*devicePixelRatio]);
+  decoys.forEach(d=>{const near=Math.hypot(d.x-mouse.x,d.y-mouse.y)<44*DPR;
+   drawStar(d.x,d.y,d.r*(0.85+0.15*Math.sin(t*2+d.p))*(near?1.35:1),near,near?'#b9c8f2':'#8fa3d9')});
+  ctx.strokeStyle='rgba(150,170,255,.14)';ctx.lineWidth=1.5*DPR;ctx.setLineDash([4*DPR,7*DPR]);
   ctx.beginPath();stars.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y));ctx.stroke();ctx.setLineDash([]);
-  // woven lines
-  ctx.strokeStyle='#ffd97a';ctx.lineWidth=3*devicePixelRatio;ctx.shadowColor='#ffd97a';ctx.shadowBlur=12*devicePixelRatio;
+  // woven lines with travelling sparkle
+  ctx.strokeStyle='#ffd97a';ctx.lineWidth=3*DPR;ctx.shadowColor='#ffd97a';ctx.shadowBlur=12*DPR;ctx.lineCap='round';
   lines.forEach(L=>{ctx.beginPath();ctx.moveTo(L[0].x,L[0].y);ctx.lineTo(L[1].x,L[1].y);ctx.stroke()});
   if(state==='celebrate'){ctx.beginPath();stars.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y));ctx.stroke()}
   ctx.shadowBlur=0;
-  // thread to mouse
-  if(state==='play'&&next>0){ctx.strokeStyle='rgba(255,217,122,.45)';ctx.lineWidth=2*devicePixelRatio;
-   ctx.beginPath();ctx.moveTo(stars[next-1].x,stars[next-1].y);ctx.lineTo(mouse.x,mouse.y);ctx.stroke()}
+  lines.forEach((L,i)=>{const f=(t*.7+i*.23)%1;drawStar(L[0].x+(L[1].x-L[0].x)*f,L[0].y+(L[1].y-L[0].y)*f,4.5*DPR,true,'#fff3cf')});
+  if(state==='play'&&next>0){ctx.strokeStyle=hover?'rgba(255,233,168,.9)':'rgba(255,217,122,.45)';ctx.lineWidth=2*DPR;
+   ctx.setLineDash([6*DPR,5*DPR]);ctx.lineDashOffset=-t*40*DPR;
+   ctx.beginPath();ctx.moveTo(stars[next-1].x,stars[next-1].y);ctx.lineTo(mouse.x,mouse.y);ctx.stroke();ctx.setLineDash([])}
   stars.forEach((s,i)=>{
    if(i<next||state==='celebrate')drawStar(s.x,s.y,s.r*1.25,true,'#ffe9a8');
-   else if(i===next){const p=1+.3*Math.sin(t*5);drawStar(s.x,s.y,s.r*1.7*p,true,'#ffd97a');
-    ctx.strokeStyle='rgba(255,217,122,.7)';ctx.lineWidth=2*devicePixelRatio;
-    ctx.beginPath();ctx.arc(s.x,s.y,(24+7*Math.sin(t*5))*devicePixelRatio,0,6.29);ctx.stroke()}
+   else if(i===next){const p=1+.3*Math.sin(t*5);drawStar(s.x,s.y,s.r*1.7*p*(hover?1.25:1),true,'#ffd97a');
+    ctx.strokeStyle='rgba(255,217,122,.75)';ctx.lineWidth=2*DPR;
+    ctx.beginPath();ctx.arc(s.x,s.y,(24+7*Math.sin(t*5))*DPR,0,6.29);ctx.stroke();
+    ctx.strokeStyle='rgba(255,217,122,.3)';ctx.beginPath();ctx.arc(s.x,s.y,(36+9*Math.sin(t*5+1))*DPR,0,6.29);ctx.stroke()}
    else drawStar(s.x,s.y,s.r,false,'#dbe4ff');
   });
+  if(kb.active&&state==='play'){ctx.strokeStyle='#8fd3ff';ctx.lineWidth=2*DPR;ctx.beginPath();ctx.arc(kb.x*W,kb.y*H,16*DPR,0,6.29);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(kb.x*W-22*DPR,kb.y*H);ctx.lineTo(kb.x*W+22*DPR,kb.y*H);ctx.moveTo(kb.x*W,kb.y*H-22*DPR);ctx.lineTo(kb.x*W,kb.y*H+22*DPR);ctx.stroke()}
   if(doneT>0&&doneName){ctx.fillStyle='rgba(255,233,168,'+Math.min(1,doneT)+')';
-   ctx.font='italic '+(44*devicePixelRatio)+'px Georgia';ctx.textAlign='center';
-   ctx.fillText('✦ '+doneName+' ✦',W/2,H*.9)}
+   ctx.font='italic '+(Math.min(44,W/DPR/14)*DPR)+'px Georgia';ctx.textAlign='center';
+   ctx.shadowColor='#ffd97a';ctx.shadowBlur=18*DPR;ctx.fillText('✦ '+doneName+' ✦',W/2,H*.9);ctx.shadowBlur=0}
  }
+ ripples.forEach(r=>{ctx.globalAlpha=r.life*.7;ctx.strokeStyle='#ffd97a';ctx.lineWidth=2*DPR;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.29);ctx.stroke()});
+ ctx.globalAlpha=1;
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8*DPR;
+  ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.life,0,6.29);ctx.fill()});
+ ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='bold '+(19*DPR)+'px Georgia';
+ floaters.forEach(f=>{ctx.globalAlpha=Math.min(1,f.life*1.8);ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y)});
+ ctx.globalAlpha=1;
+ if(flash>0){ctx.fillStyle='rgba(255,233,168,'+(flash*.08)+')';ctx.fillRect(0,0,W,H)}
  ctx.restore();
  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+upd();requestAnimationFrame(frame);
 </script></body></html>
